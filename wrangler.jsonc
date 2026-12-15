@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "uzcurrency",
+  "main": "cloudflare-worker.js",
+  "compatibility_date": "2025-03-01",
+  "assets": {
+    "directory": "./miniapp",
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "API_ORIGIN": ""
+  }
+}

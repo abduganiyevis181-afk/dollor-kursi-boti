@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: uzcurrency-platform
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python main.py
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: ADMIN_IDS
+        sync: false
+      - key: MINI_APP_URL
+        sync: false
+      - key: CBU_API_URL
+        value: https://cbu.uz/uz/arkhiv-kursov-valyut/json/
+      - key: DATABASE_URL
+        value: sqlite:///./currency.db

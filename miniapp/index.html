@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>UZCURRENCY — Rasmiy Valyuta Platformasi</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo">UZ</div>
+        <div>
+          <div class="brand-title">UZCURRENCY</div>
+          <div class="brand-sub" id="syncBadge">CBU rasmiy kurslari yuklanmoqda...</div>
+        </div>
+      </div>
+      <button class="icon-btn" id="refreshBtn" title="Yangilash">↻</button>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- 1. BOSH SAHIFA -->
+      <section class="view active" id="view-home">
+        <div class="section-header">
+          <h2>Bugungi asosiy kurslar</h2>
+          <span class="pill-source" id="homeDatePill">CBU</span>
+        </div>
+        <div class="cards-grid" id="homeTopCards">
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+        </div>
+
+        <div class="glass-card quick-conv">
+          <div class="card-title-row">
+            <h3>Tezkor konvertor</h3>
+            <span class="muted" id="quickRateLabel">1 USD = ... UZS</span>
+          </div>
+          <div class="conv-row">
+            <input type="number" id="quickAmount" class="input-amount" value="100" min="0" step="any" />
+            <select id="quickFrom" class="select-ccy"></select>
+            <button class="swap-mini" id="quickSwap" title="Almashtirish">⇄</button>
+            <select id="quickTo" class="select-ccy"></select>
+          </div>
+          <div class="quick-result" id="quickResult">—</div>
+        </div>
+
+        <div class="glass-card">
+          <div class="card-title-row">
+            <h3>USD dinamikasi</h3>
+            <button class="text-link" data-nav="charts">Batafsil →</button>
+          </div>
+          <div class="chart-wrap small">
+            <canvas id="homeMiniChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. VALYUTA KONVERTORI -->
+      <section class="view" id="view-converter">
+        <div class="section-header">
+          <h2>Valyuta konvertori</h2>
+          <span class="pill-source">UZS oraliq hisob</span>
+        </div>
+        <div class="glass-card conv-full">
+          <label class="field-label">Miqdor</label>
+          <input type="number" id="convAmount" class="input-amount big" value="100" min="0" step="any" />
+
+          <div class="conv-pair">
+            <div class="conv-box">
+              <label class="field-label">Manba valyuta</label>
+              <select id="convFrom" class="select-ccy full"></select>
+            </div>
+            <button class="swap-circle" id="convSwapBtn" title="Teskari almashtirish">⇅</button>
+            <div class="conv-box">
+              <label class="field-label">Maqsad valyuta</label>
+              <select id="convTo" class="select-ccy full"></select>
+            </div>
+          </div>
+
+          <div class="conv-output-box">
+            <div class="conv-output-label">Natija</div>
+            <div class="conv-output-value" id="convOutputValue">—</div>
+            <div class="conv-output-meta" id="convOutputMeta">Hisoblanmoqda...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. BARCHA KURSLAR -->
+      <section class="view" id="view-rates">
+        <div class="section-header">
+          <h2>Barcha kurslar</h2>
+          <span class="pill-source" id="ratesCountPill">0 ta</span>
+        </div>
+        <input type="search" id="ratesSearch" class="search-input" placeholder="Valyuta nomi yoki kodi (USD, EUR...)" />
+        <div class="rates-list" id="allRatesList">
+          <div class="skeleton-row"></div>
+          <div class="skeleton-row"></div>
+          <div class="skeleton-row"></div>
+        </div>
+      </section>
+
+      <!-- 4. KURSLAR TARIXI -->
+      <section class="view" id="view-history">
+        <div class="section-header">
+          <h2>Kurslar tarixi</h2>
+          <select id="historyCcySelect" class="select-ccy compact"></select>
+        </div>
+        <div class="glass-card">
+          <div id="historyList" class="history-list">
+            <div class="empty-state">Yuklanmoqda...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. GRAFIKLAR -->
+      <section class="view" id="view-charts">
+        <div class="section-header">
+          <h2>Kurslar grafigi</h2>
+          <select id="chartCcySelect" class="select-ccy compact"></select>
+        </div>
+        <div class="glass-card">
+          <div class="chart-wrap">
+            <canvas id="mainChart"></canvas>
+          </div>
+          <div class="muted center" id="chartMeta">O'zbekiston Markaziy banki tarixiy ma'lumotlari</div>
+        </div>
+      </section>
+
+      <!-- 6. SEVIMLILAR -->
+      <section class="view" id="view-favorites">
+        <div class="section-header">
+          <h2>Sevimlilar</h2>
+          <span class="pill-source">Telegram Sync</span>
+        </div>
+        <div id="favoritesList" class="rates-list">
+          <div class="empty-state">Sevimli valyutalarni ko'rish uchun Telegram ichida oching.</div>
+        </div>
+      </section>
+
+      <!-- 7. SOZLAMALAR -->
+      <section class="view" id="view-settings">
+        <div class="section-header">
+          <h2>Sozlamalar</h2>
+        </div>
+        <div class="glass-card settings-card">
+          <div class="setting-item">
+            <div>
+              <div class="setting-title">Asosiy valyuta</div>
+              <div class="muted">Konvertor uchun boshlang'ich valyuta</div>
+            </div>
+            <select id="settingDefaultCcy" class="select-ccy compact">
+              <option value="USD">USD</option>
+              <option value="EUR">EUR</option>
+              <option value="RUB">RUB</option>
+              <option value="UZS">UZS</option>
+            </select>
+          </div>
+          <div class="setting-item">
+            <div>
+              <div class="setting-title">Ma'lumotlar manbasi</div>
+              <div class="muted">O'zbekiston Respublikasi Markaziy banki (cbu.uz)</div>
+            </div>
+            <span class="badge-ok">Rasmiy</span>
+          </div>
+          <div class="setting-item">
+            <div>
+              <div class="setting-title">Avtomatik yangilanish</div>
+              <div class="muted" id="settingsLastSync">—</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-nav="home"><span>🏠</span><small>Asosiy</small></button>
+      <button class="nav-item" data-nav="converter"><span>💱</span><small>Konvertor</small></button>
+      <button class="nav-item" data-nav="rates"><span>📊</span><small>Kurslar</small></button>
+      <button class="nav-item" data-nav="history"><span>🕒</span><small>Tarix</small></button>
+      <button class="nav-item" data-nav="charts"><span>📈</span><small>Grafik</small></button>
+      <button class="nav-item" data-nav="favorites"><span>⭐</span><small>Sevimli</small></button>
+      <button class="nav-item" data-nav="settings"><span>⚙️</span><small>Sozlama</small></button>
+    </nav>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

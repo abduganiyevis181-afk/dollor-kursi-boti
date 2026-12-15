@@ -1,0 +1,545 @@
+/* UZCURRENCY Telegram Mini App Logic */
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+if (tg) {
+  tg.ready();
+  tg.expand();
+  if (tg.setHeaderColor) tg.setHeaderColor("#060b16");
+  if (tg.setBackgroundColor) tg.setBackgroundColor("#060b16");
+}
+
+const CACHE_KEY = "uzcurrency_rates_cache_v1";
+
+const state = {
+  rates: [],
+  favorites: new Set(),
+  homeChart: null,
+  mainChart: null,
+};
+
+const TOP_CODES = ["USD", "EUR", "RUB", "GBP"];
+
+function authHeaders() {
+  const initData = tg && tg.initData ? tg.initData : "";
+  return initData ? { "X-Telegram-Init-Data": initData } : {};
+}
+
+async function apiGet(path, auth = false, retries = 2) {
+  let lastErr = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(path, {
+        headers: auth ? authHeaders() : {},
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: `Server xatosi (${res.status})` }));
+        throw new Error(err.detail || `Server xatosi (${res.status})`);
+      }
+      return await res.json();
+    } catch (err) {
+      lastErr = err;
+      if (attempt < retries) {
+        await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+      }
+    }
+  }
+  throw lastErr || new Error("Tarmoq xatoligi");
+}
+
+async function apiPost(path, body, auth = true) {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(auth ? authHeaders() : {}),
+    },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: `Server xatosi (${res.status})` }));
+    throw new Error(err.detail || `Server xatosi (${res.status})`);
+  }
+  return res.json();
+}
+
+async function apiDelete(path, auth = true) {
+  const res = await fetch(path, {
+    method: "DELETE",
+    headers: auth ? authHeaders() : {},
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: `Server xatosi (${res.status})` }));
+    throw new Error(err.detail || `Server xatosi (${res.status})`);
+  }
+  return res.json();
+}
+
+function fmtNum(val, decimals = 2) {
+  return Number(val).toLocaleString("uz-UZ", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+}
+
+function diffBadge(diff, pct) {
+  if (diff > 0) return `<span class="diff-badge diff-up">+${fmtNum(diff)} (+${pct.toFixed(2)}%)</span>`;
+  if (diff < 0) return `<span class="diff-badge diff-down">${fmtNum(diff)} (${pct.toFixed(2)}%)</span>`;
+  return `<span class="diff-badge diff-flat">0.00 (0.00%)</span>`;
+}
+
+function findRateInfo(code) {
+  if (code === "UZS") {
+    return {
+      currency_code: "UZS",
+      rate: 1.0,
+      nominal: 1,
+      rate_date: state.rates[0]?.rate_date || "BASE",
+    };
+  }
+  return state.rates.find((r) => r.currency_code === code) || null;
+}
+
+function computeLocalConversion(amount, fromCode, toCode) {
+  const src = findRateInfo(fromCode);
+  const dst = findRateInfo(toCode);
+  if (!src || !dst) return null;
+  const uzsIntermediate = amount * (src.rate / src.nominal);
+  const result = (uzsIntermediate / dst.rate) * dst.nominal;
+  const unitRate = (src.rate / src.nominal) / (dst.rate / dst.nominal);
+  return {
+    amount,
+    from_currency: fromCode,
+    to_currency: toCode,
+    result,
+    unit_rate: unitRate,
+    from_rate_date: src.rate_date,
+  };
+}
+
+function switchView(name) {
+  document.querySelectorAll(".view").forEach((el) => el.classList.remove("active"));
+  document.querySelectorAll(".nav-item").forEach((el) => el.classList.remove("active"));
+  const view = document.getElementById(`view-${name}`);
+  if (view) view.classList.add("active");
+  const nav = document.querySelector(`.nav-item[data-nav="${name}"]`);
+  if (nav) nav.classList.add("active");
+
+  if (name === "charts") loadMainChart(document.getElementById("chartCcySelect").value || "USD");
+  if (name === "history") loadHistory(document.getElementById("historyCcySelect").value || "USD");
+  if (name === "favorites") renderFavorites();
+}
+
+function populateSelects() {
+  if (!state.rates.length) return;
+  const codes = ["UZS", ...state.rates.map((r) => r.currency_code)];
+  const selectors = ["quickFrom", "quickTo", "convFrom", "convTo"];
+  selectors.forEach((id) => {
+    const sel = document.getElementById(id);
+    const prev = sel.value;
+    sel.innerHTML = codes.map((c) => `<option value="${c}">${c}</option>`).join("");
+    if (prev && codes.includes(prev)) {
+      sel.value = prev;
+    } else if (id.endsWith("From")) {
+      sel.value = "USD";
+    } else {
+      sel.value = "UZS";
+    }
+  });
+
+  const nonUzs = state.rates.map((r) => r.currency_code);
+  ["historyCcySelect", "chartCcySelect"].forEach((id) => {
+    const sel = document.getElementById(id);
+    const prev = sel.value;
+    sel.innerHTML = nonUzs.map((c) => `<option value="${c}">${c}</option>`).join("");
+    sel.value = prev && nonUzs.includes(prev) ? prev : "USD";
+  });
+}
+
+function renderHome() {
+  const container = document.getElementById("homeTopCards");
+  const featured = TOP_CODES.map((c) => state.rates.find((r) => r.currency_code === c)).filter(Boolean);
+  if (!featured.length) {
+    container.innerHTML = `<div class="empty-state">Kurslar topilmadi</div>`;
+    return;
+  }
+  document.getElementById("homeDatePill").textContent = featured[0].rate_date || "CBU";
+  container.innerHTML = featured
+    .map(
+      (r) => `
+      <div class="rate-card">
+        <div class="rate-card-top">
+          <span class="ccy-code">${r.currency_code}</span>
+          ${diffBadge(r.diff, r.diff_percent)}
+        </div>
+        <div class="rate-val">${fmtNum(r.rate)} <small class="muted">UZS</small></div>
+        <div class="rate-name">${r.nominal} ${r.currency_code} • ${r.name_uz}</div>
+      </div>`
+    )
+    .join("");
+}
+
+function runConvert(amountId, fromId, toId, outId, metaId = null) {
+  const rawVal = document.getElementById(amountId).value;
+  const amount = rawVal === "" ? 0 : parseFloat(rawVal);
+  const from = document.getElementById(fromId).value;
+  const to = document.getElementById(toId).value;
+
+  if (!from || !to) return;
+  if (isNaN(amount) || amount < 0) {
+    document.getElementById(outId).textContent = "0.00 " + to;
+    return;
+  }
+
+  const res = computeLocalConversion(amount, from, to);
+  if (!res) return;
+
+  document.getElementById(outId).textContent = `${fmtNum(res.result)} ${res.to_currency}`;
+  if (metaId) {
+    document.getElementById(metaId).textContent =
+      `1 ${res.from_currency} = ${fmtNum(res.unit_rate, 4)} ${res.to_currency} • Sana: ${res.from_rate_date}`;
+  } else {
+    document.getElementById("quickRateLabel").textContent =
+      `1 ${res.from_currency} = ${fmtNum(res.unit_rate, 2)} ${res.to_currency}`;
+  }
+}
+
+function renderAllRates(filter = "") {
+  const list = document.getElementById("allRatesList");
+  const term = filter.trim().toLowerCase();
+  const filtered = state.rates.filter(
+    (r) =>
+      !term ||
+      r.currency_code.toLowerCase().includes(term) ||
+      (r.name_uz || "").toLowerCase().includes(term) ||
+      (r.name_en || "").toLowerCase().includes(term)
+  );
+  document.getElementById("ratesCountPill").textContent = `${filtered.length} ta`;
+  if (!filtered.length) {
+    list.innerHTML = `<div class="empty-state">Mos valyuta topilmadi</div>`;
+    return;
+  }
+  list.innerHTML = filtered
+    .map((r) => {
+      const isFav = state.favorites.has(r.currency_code);
+      return `
+        <div class="rate-row">
+          <div class="rate-row-left">
+            <strong>${r.currency_code} <small class="muted">(${r.nominal})</small></strong>
+            <span class="muted">${r.name_uz}</span>
+          </div>
+          <div class="rate-row-right">
+            <div>
+              <div><strong>${fmtNum(r.rate)} UZS</strong></div>
+              ${diffBadge(r.diff, r.diff_percent)}
+            </div>
+            <button class="fav-btn" data-fav="${r.currency_code}">${isFav ? "⭐" : "☆"}</button>
+          </div>
+        </div>`;
+    })
+    .join("");
+
+  list.querySelectorAll(".fav-btn").forEach((btn) => {
+    btn.addEventListener("click", () => toggleFavorite(btn.dataset.fav));
+  });
+}
+
+async function toggleFavorite(code) {
+  if (!tg || !tg.initData) {
+    alert("Sevimlilarni saqlash uchun ilovani Telegram bot ichidan oching.");
+    return;
+  }
+  try {
+    if (state.favorites.has(code)) {
+      await apiDelete(`/api/favorites/${code}`);
+      state.favorites.delete(code);
+    } else {
+      await apiPost("/api/favorites", { currency_code: code });
+      state.favorites.add(code);
+    }
+    renderAllRates(document.getElementById("ratesSearch").value);
+    renderFavorites();
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+function renderFavorites() {
+  const list = document.getElementById("favoritesList");
+  if (!tg || !tg.initData) {
+    list.innerHTML = `<div class="empty-state">Telegram autentifikatsiyasi faqat bot ichidan ochilganda ishlaydi.</div>`;
+    return;
+  }
+  if (!state.favorites.size) {
+    list.innerHTML = `<div class="empty-state">Hali sevimli valyutalar tanlanmagan. "Kurslar" bo'limidan ⭐ bosing.</div>`;
+    return;
+  }
+  const rows = state.rates.filter((r) => state.favorites.has(r.currency_code));
+  list.innerHTML = rows
+    .map(
+      (r) => `
+      <div class="rate-row">
+        <div class="rate-row-left">
+          <strong>${r.currency_code}</strong>
+          <span class="muted">${r.name_uz}</span>
+        </div>
+        <div class="rate-row-right">
+          <div>
+            <div><strong>${fmtNum(r.rate)} UZS</strong></div>
+            ${diffBadge(r.diff, r.diff_percent)}
+          </div>
+          <button class="fav-btn" data-fav="${r.currency_code}">⭐</button>
+        </div>
+      </div>`
+    )
+    .join("");
+  list.querySelectorAll(".fav-btn").forEach((btn) => {
+    btn.addEventListener("click", () => toggleFavorite(btn.dataset.fav));
+  });
+}
+
+async function loadHistory(code) {
+  const box = document.getElementById("historyList");
+  box.innerHTML = `<div class="empty-state">Yuklanmoqda...</div>`;
+  try {
+    const points = await apiGet(`/api/history/${code}?limit=30`);
+    if (!points.length) {
+      box.innerHTML = `<div class="empty-state">Tarixiy yozuvlar topilmadi</div>`;
+      return;
+    }
+    box.innerHTML = [...points]
+      .reverse()
+      .map(
+        (p) => `
+        <div class="history-row">
+          <span>📅 ${p.rate_date}</span>
+          <strong>${fmtNum(p.rate)} UZS</strong>
+        </div>`
+      )
+      .join("");
+  } catch (err) {
+    box.innerHTML = `<div class="empty-state">${err.message}</div>`;
+  }
+}
+
+async function renderChart(canvasId, code, existingChartKey) {
+  let points = await apiGet(`/api/history/${code}?limit=30`);
+  if (points.length === 1) {
+    points = [points[0], points[0]];
+  }
+  const ctx = document.getElementById(canvasId).getContext("2d");
+  if (state[existingChartKey]) state[existingChartKey].destroy();
+
+  const labels = points.map((p) => p.rate_date);
+  const data = points.map((p) => p.rate);
+  state[existingChartKey] = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        {
+          label: `${code} / UZS`,
+          data,
+          borderColor: "#38bdf8",
+          backgroundColor: "rgba(56, 189, 248, 0.14)",
+          borderWidth: 2.5,
+          fill: true,
+          tension: 0.35,
+          pointRadius: 3,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: "#94a3b8", maxTicksLimit: 6 }, grid: { display: false } },
+        y: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.1)" } },
+      },
+    },
+  });
+}
+
+async function loadMainChart(code) {
+  try {
+    await renderChart("mainChart", code, "mainChart");
+  } catch {
+    // ignore empty chart
+  }
+}
+
+function applyRatesAndRender(rates, statusText) {
+  state.rates = rates;
+  document.getElementById("syncBadge").textContent = statusText;
+  document.getElementById("settingsLastSync").textContent = statusText;
+  populateSelects();
+  renderHome();
+  renderAllRates(document.getElementById("ratesSearch").value);
+  runConvert("quickAmount", "quickFrom", "quickTo", "quickResult");
+  runConvert("convAmount", "convFrom", "convTo", "convOutputValue", "convOutputMeta");
+}
+
+async function bootstrap() {
+  // Load cached rates immediately if present so UI is instant
+  try {
+    const cached = localStorage.getItem(CACHE_KEY);
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (Array.isArray(parsed) && parsed.length) {
+        applyRatesAndRender(parsed, "Keshdan yuklandi, yangilanmoqda...");
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+
+  try {
+    const data = await apiGet("/api/miniapp/bootstrap");
+    const health = data.health || {};
+    const rates = data.rates || [];
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(rates));
+    } catch {
+      // ignore storage errors
+    }
+
+    const syncText = health.last_sync
+      ? `Yangilandi: ${new Date(health.last_sync.synced_at).toLocaleTimeString("uz-UZ")}`
+      : "CBU rasmiy";
+
+    if (tg && tg.initData) {
+      try {
+        const favs = await apiGet("/api/favorites", true, 1);
+        state.favorites = new Set(favs.map((f) => f.currency_code));
+      } catch {
+        // ignore if unauthenticated
+      }
+    }
+
+    applyRatesAndRender(rates, syncText);
+    if (Array.isArray(data.usd_history) && data.usd_history.length) {
+      let pts = data.usd_history;
+      if (pts.length === 1) pts = [pts[0], pts[0]];
+      const ctx = document.getElementById("homeMiniChart").getContext("2d");
+      if (state.homeChart) state.homeChart.destroy();
+      if (typeof Chart === "undefined") return;
+      state.homeChart = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: pts.map((p) => p.rate_date),
+          datasets: [{
+            label: "USD / UZS",
+            data: pts.map((p) => p.rate),
+            borderColor: "#38bdf8",
+            backgroundColor: "rgba(56, 189, 248, 0.14)",
+            borderWidth: 2.5,
+            fill: true,
+            tension: 0.35,
+            pointRadius: 3,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: "#94a3b8", maxTicksLimit: 6 }, grid: { display: false } },
+            y: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.1)" } },
+          },
+        },
+      });
+    }
+  } catch (err) {
+    // Fallback directly to CBU public JSON API if tunnel has a 502 hiccup
+    try {
+      const cbuRes = await fetch("https://cbu.uz/uz/arkhiv-kursov-valyut/json/");
+      if (cbuRes.ok) {
+        const raw = await cbuRes.json();
+        const mapped = raw.map((item) => {
+          const rate = parseFloat(item.Rate);
+          const diff = parseFloat(item.Diff || "0");
+          const prev = rate - diff;
+          return {
+            currency_code: item.Ccy,
+            name_uz: item.CcyNm_UZ,
+            name_ru: item.CcyNm_RU,
+            name_en: item.CcyNm_EN,
+            rate,
+            nominal: parseInt(item.Nominal || "1", 10),
+            diff,
+            diff_percent: prev > 0 ? (diff / prev) * 100 : 0,
+            rate_date: item.Date,
+            source: "CBU",
+          };
+        });
+        applyRatesAndRender(mapped, "CBU rasmiy (to'g'ridan-to'g'ri)");
+        return;
+      }
+    } catch {
+      // ignore fallback error
+    }
+    document.getElementById("syncBadge").textContent = state.rates.length
+      ? "Oflayn kesh (server bilan aloqa kutilmoqda)"
+      : `Xatolik: ${err.message}`;
+  }
+}
+
+document.querySelectorAll("[data-nav]").forEach((btn) => {
+  btn.addEventListener("click", () => switchView(btn.dataset.nav));
+});
+
+document.getElementById("refreshBtn").addEventListener("click", bootstrap);
+
+document.getElementById("quickAmount").addEventListener("input", () =>
+  runConvert("quickAmount", "quickFrom", "quickTo", "quickResult")
+);
+["quickFrom", "quickTo"].forEach((id) => {
+  document.getElementById(id).addEventListener("change", () =>
+    runConvert("quickAmount", "quickFrom", "quickTo", "quickResult")
+  );
+});
+
+document.getElementById("quickSwap").addEventListener("click", () => {
+  const f = document.getElementById("quickFrom");
+  const t = document.getElementById("quickTo");
+  [f.value, t.value] = [t.value, f.value];
+  runConvert("quickAmount", "quickFrom", "quickTo", "quickResult");
+});
+
+document.getElementById("convAmount").addEventListener("input", () =>
+  runConvert("convAmount", "convFrom", "convTo", "convOutputValue", "convOutputMeta")
+);
+["convFrom", "convTo"].forEach((id) => {
+  document.getElementById(id).addEventListener("change", () =>
+    runConvert("convAmount", "convFrom", "convTo", "convOutputValue", "convOutputMeta")
+  );
+});
+
+document.getElementById("convSwapBtn").addEventListener("click", () => {
+  const f = document.getElementById("convFrom");
+  const t = document.getElementById("convTo");
+  [f.value, t.value] = [t.value, f.value];
+  runConvert("convAmount", "convFrom", "convTo", "convOutputValue", "convOutputMeta");
+});
+
+document.getElementById("ratesSearch").addEventListener("input", (e) => {
+  renderAllRates(e.target.value);
+});
+
+document.getElementById("historyCcySelect").addEventListener("change", (e) => {
+  loadHistory(e.target.value);
+});
+
+document.getElementById("chartCcySelect").addEventListener("change", (e) => {
+  loadMainChart(e.target.value);
+});
+
+document.getElementById("settingDefaultCcy").addEventListener("change", async (e) => {
+  if (!tg || !tg.initData) return;
+  try {
+    await apiPost("/api/settings", { default_currency: e.target.value });
+  } catch {
+    // ignore
+  }
+});
+
+bootstrap();

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UZCURRENCY Admin Panel</title>
+  <style>
+    :root { --bg: #070d1a; --card: #101b33; --border: rgba(59,130,246,.22); --blue: #3b82f6; --green: #10b981; --red: #ef4444; --text: #f8fafc; --muted: #94a3b8; }
+    * { box-sizing: border-box; font-family: Inter, system-ui, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    .container { max-width: 1100px; margin: 0 auto; }
+    h1 { margin: 0 0 16px; font-size: 22px; }
+    .auth-bar { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+    input, button, select { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+    button { background: var(--blue); border: none; cursor: pointer; font-weight: 600; }
+    button.danger { background: var(--red); }
+    button.success { background: var(--green); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+    .stat-num { font-size: 26px; font-weight: 800; margin-top: 6px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid rgba(148,163,184,.12); }
+    .row-flex { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🛡️ UZCURRENCY — Admin Boshqaruv Paneli</h1>
+    <div class="auth-bar">
+      <input type="password" id="adminKey" placeholder="ADMIN_API_KEY kiriting" style="min-width:260px" />
+      <button onclick="loadDashboard()">Kirish / Yangilash</button>
+      <button class="success" onclick="triggerSync()">🔄 CBU Sync</button>
+    </div>
+
+    <div class="grid" id="statsGrid"></div>
+
+    <div class="card">
+      <h3>Manual Override (Rasmiy kursga aralashmasdan alohida qiymat)</h3>
+      <div class="row-flex">
+        <input id="ovCode" placeholder="Valyuta (masalan USD)" />
+        <input id="ovRate" type="number" step="any" placeholder="Manual kurs" />
+        <input id="ovNote" placeholder="Izoh" />
+        <button onclick="setOverride(true)">Yoqish</button>
+        <button class="danger" onclick="setOverride(false)">O'chirish</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Broadcast Xabar</h3>
+      <div class="row-flex">
+        <input id="bcMsg" placeholder="Barcha faol foydalanuvchilarga xabar..." style="flex:1; min-width:260px" />
+        <button onclick="sendBroadcast()">Yuborish</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Foydalanuvchilar</h3>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>TG ID</th><th>Username</th><th>Ism</th><th>Holat</th><th>Amal</th></tr></thead>
+          <tbody id="usersBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>API Sync Loglari</h3>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Vaqt</th><th>Provider</th><th>Status</th><th>Yangilandi</th><th>Xato</th></tr></thead>
+          <tbody id="logsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function headers() {
+      const k = document.getElementById("adminKey").value.trim();
+      const h = { "Content-Type": "application/json" };
+      if (k) h["X-Admin-Key"] = k;
+      if (window.Telegram?.WebApp?.initData) h["X-Telegram-Init-Data"] = window.Telegram.WebApp.initData;
+      return h;
+    }
+
+    async function loadDashboard() {
+      const statsRes = await fetch("/api/admin/stats", { headers: headers() });
+      if (!statsRes.ok) { alert("Admin autentifikatsiya xatosi"); return; }
+      const stats = await statsRes.json();
+      document.getElementById("statsGrid").innerHTML = `
+        <div class="card"><div class="muted">Jami foydalanuvchilar</div><div class="stat-num">${stats.users.total}</div></div>
+        <div class="card"><div class="muted">Faol (24s)</div><div class="stat-num">${stats.users.active_24h}</div></div>
+        <div class="card"><div class="muted">Valyutalar</div><div class="stat-num">${stats.currencies_count}</div></div>
+        <div class="card"><div class="muted">Faol bildirishnomalar</div><div class="stat-num">${stats.alerts.active}</div></div>
+      `;
+
+      const users = await (await fetch("/api/admin/users", { headers: headers() })).json();
+      document.getElementById("usersBody").innerHTML = users.map(u => `
+        <tr>
+          <td>${u.telegram_id}</td>
+          <td>${u.username || "-"}</td>
+          <td>${u.first_name || ""}</td>
+          <td>${u.is_blocked ? "🔴 Bloklangan" : "🟢 Faol"}</td>
+          <td><button class="${u.is_blocked ? 'success' : 'danger'}" onclick="toggleBlock(${u.telegram_id}, ${!u.is_blocked})">${u.is_blocked ? 'Ochish' : 'Bloklash'}</button></td>
+        </tr>
+      `).join("");
+
+      const logs = await (await fetch("/api/admin/logs", { headers: headers() })).json();
+      document.getElementById("logsBody").innerHTML = logs.sync_logs.map(s => `
+        <tr>
+          <td>${new Date(s.synced_at).toLocaleString()}</td>
+          <td>${s.provider}</td>
+          <td>${s.status}</td>
+          <td>${s.records_updated}</td>
+          <td>${s.error_message || "-"}</td>
+        </tr>
+      `).join("");
+    }
+
+    async function toggleBlock(id, block) {
+      await fetch(`/api/admin/users/${id}/block`, { method: "POST", headers: headers(), body: JSON.stringify({ is_blocked: block }) });
+      loadDashboard();
+    }
+
+    async function triggerSync() {
+      const res = await (await fetch("/api/admin/sync", { method: "POST", headers: headers() })).json();
+      alert("Sync tugadi: " + JSON.stringify(res));
+      loadDashboard();
+    }
+
+    async function setOverride(enabled) {
+      const code = document.getElementById("ovCode").value.trim().toUpperCase();
+      const rate = parseFloat(document.getElementById("ovRate").value || "0");
+      const note = document.getElementById("ovNote").value.trim();
+      const res = await fetch("/api/admin/override", {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ currency_code: code, enabled, manual_rate: enabled ? rate : null, note })
+      });
+      alert(JSON.stringify(await res.json()));
+    }
+
+    async function sendBroadcast() {
+      const message = document.getElementById("bcMsg").value.trim();
+      const res = await fetch("/api/admin/broadcast", {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ message })
+      });
+      alert(JSON.stringify(await res.json()));
+    }
+  </script>
+</body>
+</html>
