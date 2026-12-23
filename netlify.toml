@@ -1,0 +1,28 @@
+[build]
+  publish = "miniapp"
+  functions = "netlify/functions"
+
+[[redirects]]
+  from = "/api/miniapp/bootstrap"
+  to = "/.netlify/functions/cbu?mode=bootstrap"
+  status = 200
+
+[[redirects]]
+  from = "/api/rates"
+  to = "/.netlify/functions/cbu?mode=rates"
+  status = 200
+
+[[redirects]]
+  from = "/api/health"
+  to = "/.netlify/functions/cbu?mode=health"
+  status = 200
+
+[[redirects]]
+  from = "/api/history/*"
+  to = "/.netlify/functions/cbu?mode=history&code=:splat"
+  status = 200
+
+[[redirects]]
+  from = "/miniapp/*"
+  to = "/:splat"
+  status = 200

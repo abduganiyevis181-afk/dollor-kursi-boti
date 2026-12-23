@@ -14,6 +14,7 @@ from database.session import SessionLocal, init_db
 from services.alert_service import evaluate_and_dispatch_alerts
 from services.currency_service import sync_all_rates
 from services.scheduler import CurrencyScheduler
+from services.tunnel_service import is_ephemeral_or_empty_url, start_auto_tunnel
 
 logging.basicConfig(
     level=logging.INFO,
@@ -51,6 +52,12 @@ async def run_platform() -> None:
     )
     server = uvicorn.Server(config)
 
+    tunnel_proc = None
+    if is_ephemeral_or_empty_url(settings.mini_app_url):
+        tunnel_proc, auto_url = await start_auto_tunnel(settings.api_port)
+        if auto_url:
+            logger.info("Mini App HTTPS manzili yangilandi: %s", auto_url)
+
     tasks = [asyncio.create_task(server.serve(), name="fastapi_server")]
     if bot is not None and dp is not None:
         if settings.has_https_mini_app:
@@ -81,6 +88,11 @@ async def run_platform() -> None:
         await asyncio.gather(*tasks)
     finally:
         scheduler.stop()
+        if tunnel_proc is not None:
+            try:
+                tunnel_proc.terminate()
+            except ProcessLookupError:
+                pass
         if bot is not None:
             await bot.session.close()
 

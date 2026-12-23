@@ -242,32 +242,50 @@ function renderAllRates(filter = "") {
   });
 }
 
-async function toggleFavorite(code) {
-  if (!tg || !tg.initData) {
-    alert("Sevimlilarni saqlash uchun ilovani Telegram bot ichidan oching.");
-    return;
-  }
+const FAVS_CACHE_KEY = "uzcurrency_favs_v1";
+
+function loadLocalFavs() {
   try {
-    if (state.favorites.has(code)) {
-      await apiDelete(`/api/favorites/${code}`);
-      state.favorites.delete(code);
-    } else {
-      await apiPost("/api/favorites", { currency_code: code });
-      state.favorites.add(code);
+    const raw = localStorage.getItem(FAVS_CACHE_KEY);
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) state.favorites = new Set(arr);
     }
-    renderAllRates(document.getElementById("ratesSearch").value);
-    renderFavorites();
-  } catch (err) {
-    alert(err.message);
+  } catch {
+    // ignore
+  }
+}
+
+function saveLocalFavs() {
+  try {
+    localStorage.setItem(FAVS_CACHE_KEY, JSON.stringify([...state.favorites]));
+  } catch {
+    // ignore
+  }
+}
+
+loadLocalFavs();
+
+async function toggleFavorite(code) {
+  const wasFav = state.favorites.has(code);
+  if (wasFav) state.favorites.delete(code);
+  else state.favorites.add(code);
+  saveLocalFavs();
+  renderAllRates(document.getElementById("ratesSearch").value);
+  renderFavorites();
+
+  if (tg && tg.initData) {
+    try {
+      if (wasFav) await apiDelete(`/api/favorites/${code}`);
+      else await apiPost("/api/favorites", { currency_code: code });
+    } catch {
+      // Static/Netlify hosting has no SQLite backend; localStorage already saved it
+    }
   }
 }
 
 function renderFavorites() {
   const list = document.getElementById("favoritesList");
-  if (!tg || !tg.initData) {
-    list.innerHTML = `<div class="empty-state">Telegram autentifikatsiyasi faqat bot ichidan ochilganda ishlaydi.</div>`;
-    return;
-  }
   if (!state.favorites.size) {
     list.innerHTML = `<div class="empty-state">Hali sevimli valyutalar tanlanmagan. "Kurslar" bo'limidan ⭐ bosing.</div>`;
     return;
