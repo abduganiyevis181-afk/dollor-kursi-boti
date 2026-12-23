@@ -18,6 +18,85 @@ const state = {
 
 const TOP_CODES = ["USD", "EUR", "RUB", "GBP"];
 
+const COUNTRY_META = {
+  UZS: { flag: "🇺🇿", name: "O'zbekiston", aliases: "uzbekistan ozbekiston som" },
+  USD: { flag: "🇺🇸", name: "AQSH", aliases: "amerika usa dollar" },
+  EUR: { flag: "🇪🇺", name: "Yevropa", aliases: "evro europe" },
+  RUB: { flag: "🇷🇺", name: "Rossiya", aliases: "russia rubl" },
+  GBP: { flag: "🇬🇧", name: "Britaniya", aliases: "angliya uk funt" },
+  SAR: { flag: "🇸🇦", name: "Saudiya Arabistoni", aliases: "arabiston rial makka" },
+  AED: { flag: "🇦🇪", name: "BAA (Dubay)", aliases: "arabiston amirliklari dubai dirham" },
+  TRY: { flag: "🇹🇷", name: "Turkiya", aliases: "turkey lira" },
+  KZT: { flag: "🇰🇿", name: "Qozog'iston", aliases: "kazakhstan tenge" },
+  CNY: { flag: "🇨🇳", name: "Xitoy", aliases: "china yuan" },
+  JPY: { flag: "🇯🇵", name: "Yaponiya", aliases: "japan iyena" },
+  KRW: { flag: "🇰🇷", name: "Jan. Koreya", aliases: "korea von" },
+  CHF: { flag: "🇨🇭", name: "Shveytsariya", aliases: "switzerland frank" },
+  INR: { flag: "🇮🇳", name: "Hindiston", aliases: "india rupiya" },
+  CAD: { flag: "🇨🇦", name: "Kanada", aliases: "canada" },
+  AUD: { flag: "🇦🇺", name: "Avstraliya", aliases: "australia" },
+  SGD: { flag: "🇸🇬", name: "Singapur", aliases: "singapore" },
+  KGS: { flag: "🇰🇬", name: "Qirg'iziston", aliases: "kyrgyzstan som" },
+  TJS: { flag: "🇹🇯", name: "Tojikiston", aliases: "tajikistan somoni" },
+  TMT: { flag: "🇹🇲", name: "Turkmaniston", aliases: "turkmenistan manat" },
+  AZN: { flag: "🇦🇿", name: "Ozarbayjon", aliases: "azerbaijan manat" },
+  GEL: { flag: "🇬🇪", name: "Gruziya", aliases: "georgia lari" },
+  UAH: { flag: "🇺🇦", name: "Ukraina", aliases: "ukraine grivna" },
+  BYN: { flag: "🇧🇾", name: "Belarus", aliases: "belarus rubl" },
+  PLN: { flag: "🇵🇱", name: "Polsha", aliases: "poland zloty" },
+  CZK: { flag: "🇨🇿", name: "Chexiya", aliases: "czech krona" },
+  SEK: { flag: "🇸🇪", name: "Shvetsiya", aliases: "sweden krona" },
+  NOK: { flag: "🇳🇴", name: "Norvegiya", aliases: "norway krona" },
+  DKK: { flag: "🇩🇰", name: "Daniya", aliases: "denmark krona" },
+  HUF: { flag: "🇭🇺", name: "Vengriya", aliases: "hungary forint" },
+  RON: { flag: "🇷🇴", name: "Ruminiya", aliases: "romania ley" },
+  BGN: { flag: "🇧🇬", name: "Bolgariya", aliases: "bulgaria lev" },
+  RSD: { flag: "🇷🇸", name: "Serbiya", aliases: "serbia dinor" },
+  MDL: { flag: "🇲🇩", name: "Moldova", aliases: "moldova ley" },
+  AMD: { flag: "🇦🇲", name: "Armaniston", aliases: "armenia dram" },
+  ILS: { flag: "🇮🇱", name: "Isroil", aliases: "israel shekel" },
+  EGP: { flag: "🇪🇬", name: "Misr", aliases: "egypt funt" },
+  QAR: { flag: "🇶🇦", name: "Qatar", aliases: "arabiston rial" },
+  KWD: { flag: "🇰🇼", name: "Quvayt", aliases: "arabiston kuwait dinor" },
+  OMR: { flag: "🇴🇲", name: "Ummon", aliases: "arabiston oman rial" },
+  BHD: { flag: "🇧🇭", name: "Bahrayn", aliases: "arabiston bahrain dinor" },
+  JOD: { flag: "🇯🇴", name: "Iordaniya", aliases: "jordan dinor" },
+  IQD: { flag: "🇮🇶", name: "Iroq", aliases: "iraq dinor" },
+  IRR: { flag: "🇮🇷", name: "Eron", aliases: "iran rial" },
+  AFN: { flag: "🇦🇫", name: "Afg'oniston", aliases: "afghanistan" },
+  PKR: { flag: "🇵🇰", name: "Pokiston", aliases: "pakistan rupiya" },
+  BDT: { flag: "🇧🇩", name: "Bangladesh", aliases: "taka" },
+  MYR: { flag: "🇲🇾", name: "Malayziya", aliases: "malaysia ringgit" },
+  IDR: { flag: "🇮🇩", name: "Indoneziya", aliases: "indonesia rupiya" },
+  THB: { flag: "🇹🇭", name: "Tailand", aliases: "thailand bat" },
+  VND: { flag: "🇻🇳", name: "Vyetnam", aliases: "vietnam dong" },
+  PHP: { flag: "🇵🇭", name: "Filippin", aliases: "philippines peso" },
+  HKD: { flag: "🇭🇰", name: "Gonkong", aliases: "hong kong" },
+  TWD: { flag: "🇹🇼", name: "Tayvan", aliases: "taiwan" },
+  MNT: { flag: "🇲🇳", name: "Mo'g'uliston", aliases: "mongolia tugrik" },
+  BRL: { flag: "🇧🇷", name: "Braziliya", aliases: "brazil real" },
+  MXN: { flag: "🇲🇽", name: "Meksika", aliases: "mexico peso" },
+  ARS: { flag: "🇦🇷", name: "Argentina", aliases: "peso" },
+  ZAR: { flag: "🇿🇦", name: "JAR", aliases: "janubiy afrika rend" },
+  MAD: { flag: "🇲🇦", name: "Marokash", aliases: "morocco dirham" },
+  TND: { flag: "🇹🇳", name: "Tunis", aliases: "tunisia dinor" },
+  DZD: { flag: "🇩🇿", name: "Jazoir", aliases: "algeria dinor" },
+  NZD: { flag: "🇳🇿", name: "Yangi Zelandiya", aliases: "new zealand" },
+  XDR: { flag: "🌐", name: "SDR (XVJ)", aliases: "imf" },
+};
+
+function getCcyMeta(code, fallbackName = "") {
+  const m = COUNTRY_META[code];
+  if (m) return m;
+  const shortFallback = (fallbackName || code).split(" ").slice(0, 2).join(" ");
+  return { flag: "🏳️", name: shortFallback, aliases: "" };
+}
+
+function formatCcyOption(code, fallbackName = "") {
+  const m = getCcyMeta(code, fallbackName);
+  return `${m.flag} ${m.name} - ${code}`;
+}
+
 function authHeaders() {
   const initData = tg && tg.initData ? tg.initData : "";
   return initData ? { "X-Telegram-Init-Data": initData } : {};
@@ -130,12 +209,19 @@ function switchView(name) {
 
 function populateSelects() {
   if (!state.rates.length) return;
+  const nameMap = { UZS: "O'zbekiston so'mi" };
+  state.rates.forEach((r) => {
+    nameMap[r.currency_code] = r.name_uz || r.currency_code;
+  });
+
   const codes = ["UZS", ...state.rates.map((r) => r.currency_code)];
   const selectors = ["quickFrom", "quickTo", "convFrom", "convTo"];
   selectors.forEach((id) => {
     const sel = document.getElementById(id);
     const prev = sel.value;
-    sel.innerHTML = codes.map((c) => `<option value="${c}">${c}</option>`).join("");
+    sel.innerHTML = codes
+      .map((c) => `<option value="${c}">${formatCcyOption(c, nameMap[c])}</option>`)
+      .join("");
     if (prev && codes.includes(prev)) {
       sel.value = prev;
     } else if (id.endsWith("From")) {
@@ -149,7 +235,9 @@ function populateSelects() {
   ["historyCcySelect", "chartCcySelect"].forEach((id) => {
     const sel = document.getElementById(id);
     const prev = sel.value;
-    sel.innerHTML = nonUzs.map((c) => `<option value="${c}">${c}</option>`).join("");
+    sel.innerHTML = nonUzs
+      .map((c) => `<option value="${c}">${formatCcyOption(c, nameMap[c])}</option>`)
+      .join("");
     sel.value = prev && nonUzs.includes(prev) ? prev : "USD";
   });
 }
@@ -163,17 +251,18 @@ function renderHome() {
   }
   document.getElementById("homeDatePill").textContent = featured[0].rate_date || "CBU";
   container.innerHTML = featured
-    .map(
-      (r) => `
+    .map((r) => {
+      const m = getCcyMeta(r.currency_code, r.name_uz);
+      return `
       <div class="rate-card">
         <div class="rate-card-top">
-          <span class="ccy-code">${r.currency_code}</span>
+          <span class="ccy-code">${m.flag} ${r.currency_code}</span>
           ${diffBadge(r.diff, r.diff_percent)}
         </div>
         <div class="rate-val">${fmtNum(r.rate)} <small class="muted">UZS</small></div>
-        <div class="rate-name">${r.nominal} ${r.currency_code} • ${r.name_uz}</div>
-      </div>`
-    )
+        <div class="rate-name">${m.name} • ${r.nominal} ${r.currency_code}</div>
+      </div>`;
+    })
     .join("");
 }
 
@@ -205,13 +294,17 @@ function runConvert(amountId, fromId, toId, outId, metaId = null) {
 function renderAllRates(filter = "") {
   const list = document.getElementById("allRatesList");
   const term = filter.trim().toLowerCase();
-  const filtered = state.rates.filter(
-    (r) =>
-      !term ||
+  const filtered = state.rates.filter((r) => {
+    if (!term) return true;
+    const m = getCcyMeta(r.currency_code, r.name_uz);
+    return (
       r.currency_code.toLowerCase().includes(term) ||
       (r.name_uz || "").toLowerCase().includes(term) ||
-      (r.name_en || "").toLowerCase().includes(term)
-  );
+      (r.name_en || "").toLowerCase().includes(term) ||
+      m.name.toLowerCase().includes(term) ||
+      (m.aliases || "").toLowerCase().includes(term)
+    );
+  });
   document.getElementById("ratesCountPill").textContent = `${filtered.length} ta`;
   if (!filtered.length) {
     list.innerHTML = `<div class="empty-state">Mos valyuta topilmadi</div>`;
@@ -220,10 +313,11 @@ function renderAllRates(filter = "") {
   list.innerHTML = filtered
     .map((r) => {
       const isFav = state.favorites.has(r.currency_code);
+      const m = getCcyMeta(r.currency_code, r.name_uz);
       return `
         <div class="rate-row">
           <div class="rate-row-left">
-            <strong>${r.currency_code} <small class="muted">(${r.nominal})</small></strong>
+            <strong>${m.flag} ${m.name} - ${r.currency_code} <small class="muted">(${r.nominal})</small></strong>
             <span class="muted">${r.name_uz}</span>
           </div>
           <div class="rate-row-right">
@@ -292,11 +386,12 @@ function renderFavorites() {
   }
   const rows = state.rates.filter((r) => state.favorites.has(r.currency_code));
   list.innerHTML = rows
-    .map(
-      (r) => `
+    .map((r) => {
+      const m = getCcyMeta(r.currency_code, r.name_uz);
+      return `
       <div class="rate-row">
         <div class="rate-row-left">
-          <strong>${r.currency_code}</strong>
+          <strong>${m.flag} ${m.name} - ${r.currency_code}</strong>
           <span class="muted">${r.name_uz}</span>
         </div>
         <div class="rate-row-right">

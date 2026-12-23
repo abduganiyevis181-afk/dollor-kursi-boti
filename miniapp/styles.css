@@ -246,7 +246,9 @@ body {
 
 .conv-row .select-ccy {
   flex-shrink: 0;
-  min-width: 76px;
+  width: 112px;
+  max-width: 118px;
+  text-overflow: ellipsis;
 }
 
 .input-amount {
