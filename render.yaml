@@ -10,7 +10,7 @@ services:
       - key: ADMIN_IDS
         sync: false
       - key: MINI_APP_URL
-        sync: false
+        value: https://valyuta1.netlify.app/
       - key: CBU_API_URL
         value: https://cbu.uz/uz/arkhiv-kursov-valyut/json/
       - key: DATABASE_URL
