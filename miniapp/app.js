@@ -12,8 +12,6 @@ const CACHE_KEY = "uzcurrency_rates_cache_v1";
 const state = {
   rates: [],
   favorites: new Set(),
-  homeChart: null,
-  mainChart: null,
 };
 
 const TOP_CODES = ["USD", "EUR", "RUB", "GBP"];
@@ -393,14 +391,21 @@ async function toggleFavorite(code) {
 
 function renderFavorites() {
   const list = document.getElementById("favoritesList");
-  if (!state.favorites.size) {
-    list.innerHTML = `<div class="empty-state">Hali sevimli valyutalar tanlanmagan. "Kurslar" bo'limidan ⭐ bosing.</div>`;
+  const showingExamples = state.favorites.size === 0;
+  const rows = showingExamples
+    ? state.rates.filter((r) => ["USD", "EUR", "RUB"].includes(r.currency_code))
+    : state.rates.filter((r) => state.favorites.has(r.currency_code));
+  const hint = showingExamples
+    ? `<div class="empty-state">Boshlash uchun misol valyutalar. ⭐ tugmasini bosib sevimlilaringizga qo'shing.</div>`
+    : "";
+  if (!rows.length) {
+    list.innerHTML = `${hint}<div class="empty-state">Valyuta ma'lumotlari yuklanmoqda...</div>`;
     return;
   }
-  const rows = state.rates.filter((r) => state.favorites.has(r.currency_code));
-  list.innerHTML = rows
+  list.innerHTML = hint + rows
     .map((r) => {
       const m = getCcyMeta(r.currency_code, r.name_uz);
+      const isFav = state.favorites.has(r.currency_code);
       return `
       <div class="rate-row">
         <div class="rate-row-left">
@@ -412,7 +417,7 @@ function renderFavorites() {
             <div><strong>${fmtNum(r.rate)} UZS</strong></div>
             ${diffBadge(r.diff, r.diff_percent)}
           </div>
-          <button class="fav-btn" data-fav="${r.currency_code}">⭐</button>
+          <button class="fav-btn" data-fav="${r.currency_code}" aria-label="${isFav ? "Sevimlidan olib tashlash" : "Sevimliga qo'shish"}">${isFav ? "⭐" : "☆"}</button>
         </div>
       </div>`;
     })
@@ -422,11 +427,41 @@ function renderFavorites() {
   });
 }
 
+function normalizeHistoryPoints(payload, code) {
+  let points = Array.isArray(payload)
+    ? payload
+    : code === "USD" && Array.isArray(payload?.usd_history) && payload.usd_history.length
+      ? payload.usd_history
+      : Array.isArray(payload?.rates)
+        ? payload.rates.filter((point) => point.currency_code === code)
+        : [];
+
+  points = points.filter((point) => Number.isFinite(Number(point.rate)) && Number(point.rate) > 0);
+  if (points.length === 1) {
+    const current = points[0];
+    const rate = Number(current.rate);
+    const diff = Number(current.diff || 0);
+    const previousRate = rate - diff;
+    if (Number.isFinite(previousRate) && previousRate > 0) {
+      points = [
+        { ...current, rate: previousRate, rate_date: "Oldingi kurs" },
+        current,
+      ];
+    }
+  }
+  return points;
+}
+
+async function getHistoryPoints(code, limit = 30) {
+  const payload = await apiGet(`/api/history/${code}?limit=${limit}`);
+  return normalizeHistoryPoints(payload, code);
+}
+
 async function loadHistory(code) {
   const box = document.getElementById("historyList");
   box.innerHTML = `<div class="empty-state">Yuklanmoqda...</div>`;
   try {
-    const points = await apiGet(`/api/history/${code}?limit=30`);
+    const points = await getHistoryPoints(code);
     if (!points.length) {
       box.innerHTML = `<div class="empty-state">Tarixiy yozuvlar topilmadi</div>`;
       return;
@@ -446,50 +481,104 @@ async function loadHistory(code) {
   }
 }
 
-async function renderChart(canvasId, code, existingChartKey) {
-  let points = await apiGet(`/api/history/${code}?limit=30`);
-  if (points.length === 1) {
-    points = [points[0], points[0]];
-  }
-  const ctx = document.getElementById(canvasId).getContext("2d");
-  if (state[existingChartKey]) state[existingChartKey].destroy();
+function drawRateChart(canvasId, points, code) {
+  const canvas = document.getElementById(canvasId);
+  const width = Math.max(canvas.clientWidth, 240);
+  const height = Math.max(canvas.clientHeight, 120);
+  const ratio = Math.min(window.devicePixelRatio || 1, 3);
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
 
-  const labels = points.map((p) => p.rate_date);
-  const data = points.map((p) => p.rate);
-  state[existingChartKey] = new Chart(ctx, {
-    type: "line",
-    data: {
-      labels,
-      datasets: [
-        {
-          label: `${code} / UZS`,
-          data,
-          borderColor: "#38bdf8",
-          backgroundColor: "rgba(56, 189, 248, 0.14)",
-          borderWidth: 2.5,
-          fill: true,
-          tension: 0.35,
-          pointRadius: 3,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
-      scales: {
-        x: { ticks: { color: "#94a3b8", maxTicksLimit: 6 }, grid: { display: false } },
-        y: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.1)" } },
-      },
-    },
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  ctx.font = "11px system-ui, sans-serif";
+  ctx.textBaseline = "middle";
+
+  if (!points.length) {
+    ctx.fillStyle = "#94a3b8";
+    ctx.textAlign = "center";
+    ctx.fillText("Tarixiy ma'lumot topilmadi", width / 2, height / 2);
+    return;
+  }
+
+  const values = points.map((point) => Number(point.rate));
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const padding = Math.max((high - low) * 0.12, Math.abs(high) * 0.001, 0.01);
+  const min = low - padding;
+  const max = high + padding;
+  const plot = { left: 62, right: width - 12, top: 12, bottom: height - 26 };
+  const plotHeight = Math.max(1, plot.bottom - plot.top);
+  const plotWidth = Math.max(1, plot.right - plot.left);
+  const xAt = (index) =>
+    points.length === 1 ? plot.left + plotWidth / 2 : plot.left + (index / (points.length - 1)) * plotWidth;
+  const yAt = (value) => plot.bottom - ((value - min) / (max - min)) * plotHeight;
+
+  ctx.textAlign = "right";
+  for (let i = 0; i < 4; i += 1) {
+    const y = plot.top + (plotHeight * i) / 3;
+    const value = max - ((max - min) * i) / 3;
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+    ctx.beginPath();
+    ctx.moveTo(plot.left, y);
+    ctx.lineTo(plot.right, y);
+    ctx.stroke();
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillText(value.toLocaleString("uz-UZ", { maximumFractionDigits: 2 }), plot.left - 8, y);
+  }
+
+  ctx.beginPath();
+  points.forEach((point, index) => {
+    const x = xAt(index);
+    const y = yAt(Number(point.rate));
+    if (index === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
   });
+  ctx.lineTo(xAt(points.length - 1), plot.bottom);
+  ctx.lineTo(xAt(0), plot.bottom);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(56, 189, 248, 0.12)";
+  ctx.fill();
+
+  ctx.beginPath();
+  points.forEach((point, index) => {
+    const x = xAt(index);
+    const y = yAt(Number(point.rate));
+    if (index === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  ctx.fillStyle = "#38bdf8";
+  points.forEach((point, index) => {
+    ctx.beginPath();
+    ctx.arc(xAt(index), yAt(Number(point.rate)), 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  const labelIndexes = [...new Set([0, Math.floor((points.length - 1) / 2), points.length - 1])];
+  ctx.fillStyle = "#94a3b8";
+  ctx.textAlign = "center";
+  labelIndexes.forEach((index) => {
+    const label = String(points[index].rate_date || "");
+    ctx.fillText(label.match(/^\d{2}\.\d{2}\.\d{4}$/) ? label.slice(0, 5) : label, xAt(index), height - 10);
+  });
+  canvas.setAttribute("aria-label", `${code} valyutasining tarixiy kurs grafigi`);
+}
+
+async function renderChart(canvasId, code) {
+  const points = await getHistoryPoints(code);
+  drawRateChart(canvasId, points, code);
 }
 
 async function loadMainChart(code) {
   try {
-    await renderChart("mainChart", code, "mainChart");
+    await renderChart("mainChart", code);
   } catch {
-    // ignore empty chart
+    drawRateChart("mainChart", [], code);
   }
 }
 
@@ -542,38 +631,7 @@ async function bootstrap() {
     }
 
     applyRatesAndRender(rates, syncText);
-    if (Array.isArray(data.usd_history) && data.usd_history.length) {
-      let pts = data.usd_history;
-      if (pts.length === 1) pts = [pts[0], pts[0]];
-      const ctx = document.getElementById("homeMiniChart").getContext("2d");
-      if (state.homeChart) state.homeChart.destroy();
-      if (typeof Chart === "undefined") return;
-      state.homeChart = new Chart(ctx, {
-        type: "line",
-        data: {
-          labels: pts.map((p) => p.rate_date),
-          datasets: [{
-            label: "USD / UZS",
-            data: pts.map((p) => p.rate),
-            borderColor: "#38bdf8",
-            backgroundColor: "rgba(56, 189, 248, 0.14)",
-            borderWidth: 2.5,
-            fill: true,
-            tension: 0.35,
-            pointRadius: 3,
-          }],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: {
-            x: { ticks: { color: "#94a3b8", maxTicksLimit: 6 }, grid: { display: false } },
-            y: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.1)" } },
-          },
-        },
-      });
-    }
+    drawRateChart("homeMiniChart", normalizeHistoryPoints(data, "USD"), "USD");
   } catch (err) {
     // Fallback directly to CBU public JSON API if tunnel has a 502 hiccup
     try {
