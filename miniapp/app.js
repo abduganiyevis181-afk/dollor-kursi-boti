@@ -401,8 +401,8 @@ function renderFavorites() {
           </div>
           <button class="fav-btn" data-fav="${r.currency_code}">⭐</button>
         </div>
-      </div>`
-    )
+      </div>`;
+    })
     .join("");
   list.querySelectorAll(".fav-btn").forEach((btn) => {
     btn.addEventListener("click", () => toggleFavorite(btn.dataset.fav));
