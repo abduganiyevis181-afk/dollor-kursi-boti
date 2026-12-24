@@ -26,7 +26,7 @@ O‘zbekiston foydalanuvchilari uchun O‘zbekiston Respublikasi Markaziy bankin
    BOT_TOKEN=123456:ABC...
    ADMIN_IDS=123456789
    DATABASE_URL=sqlite:///./currency.db
-   MINI_APP_URL=https://valyuta1.netlify.app/
+   MINI_APP_URL=https://valyuta1-ochre.vercel.app/
    CBU_API_URL=https://cbu.uz/uz/arkhiv-kursov-valyut/json/
    SECONDARY_API_KEY=
    ADMIN_API_KEY=your-strong-admin-key
@@ -50,8 +50,8 @@ Telegram Mini App tugmasi (`web_app`) faqat **HTTPS** manzilni qabul qiladi:
 - **Production uchun:** Nginx/Caddy reverse proxy + Let's Encrypt SSL sertifikati bilan `uvicorn` / `main.py` ni `systemd` orqali ishga tushiring.
 
 ## Production hosting va 24/7 ishlash
-- Netlify `miniapp/` papkasini statik sayt sifatida beradi. Sayt ildiz manzili `https://valyuta1.netlify.app/`; botdagi `MINI_APP_URL` shu HTTPS manzilga o'rnatiladi.
-- Vercel uchun loyiha root papkasini tanlang. `vercel.json` `miniapp/` ni statik sayt qilib beradi va CBU API so'rovlarini `/api/cbu` serverless funksiyasiga yo'naltiradi. Deploy tugagach, Vercel domenini `MINI_APP_URL` ga yozing.
+- Vercel `miniapp/` papkasini statik sayt qilib beradi. Ishlayotgan manzil `https://valyuta1-ochre.vercel.app/`; botdagi `MINI_APP_URL` shu HTTPS manzilga o'rnatiladi.
+- `vercel.json` CBU API so'rovlarini `/api/cbu` serverless funksiyasiga yo'naltiradi.
 - Render'dagi `python main.py` FastAPI va Telegram botni bitta doimiy jarayonda ishga tushiradi. Server Render bergan `PORT` qiymatida tinglaydi.
 - Render Free web service 15 daqiqa kiruvchi HTTP/WebSocket so'rovisiz qolsa uxlaydi. Telegram polling so'rovlari serverdan tashqariga ketgani uchun bu botni uyg'oq ushlab turmaydi. Botni 24/7 ishlatish uchun Render Dashboard'da doimiy ishlaydigan pullik web service rejasini tanlang; amaldagi reja va hisob-kitobni Dashboard'dan tekshiring.
 
