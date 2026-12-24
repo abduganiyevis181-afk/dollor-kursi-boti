@@ -1,21 +1,23 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "version": 2,
-  "builds": [
+  "framework": null,
+  "outputDirectory": "miniapp",
+  "rewrites": [
     {
-      "src": "backend/app.py",
-      "use": "@vercel/python"
-    }
-  ],
-  "functions": {
-    "backend/app.py": {
-      "includeFiles": "{miniapp/**,admin/panel.html}"
-    }
-  },
-  "routes": [
+      "source": "/api/miniapp/bootstrap",
+      "destination": "/api/cbu?mode=bootstrap"
+    },
     {
-      "src": "/(.*)",
-      "dest": "backend/app.py"
+      "source": "/api/rates",
+      "destination": "/api/cbu?mode=rates"
+    },
+    {
+      "source": "/api/health",
+      "destination": "/api/cbu?mode=health"
+    },
+    {
+      "source": "/api/history/:code",
+      "destination": "/api/cbu?mode=history"
     }
   ]
 }

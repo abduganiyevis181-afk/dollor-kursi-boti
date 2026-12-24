@@ -51,6 +51,7 @@ Telegram Mini App tugmasi (`web_app`) faqat **HTTPS** manzilni qabul qiladi:
 
 ## Production hosting va 24/7 ishlash
 - Netlify `miniapp/` papkasini statik sayt sifatida beradi. Sayt ildiz manzili `https://valyuta1.netlify.app/`; botdagi `MINI_APP_URL` shu HTTPS manzilga o'rnatiladi.
+- Vercel uchun loyiha root papkasini tanlang. `vercel.json` `miniapp/` ni statik sayt qilib beradi va CBU API so'rovlarini `/api/cbu` serverless funksiyasiga yo'naltiradi. Deploy tugagach, Vercel domenini `MINI_APP_URL` ga yozing.
 - Render'dagi `python main.py` FastAPI va Telegram botni bitta doimiy jarayonda ishga tushiradi. Server Render bergan `PORT` qiymatida tinglaydi.
 - Render Free web service 15 daqiqa kiruvchi HTTP/WebSocket so'rovisiz qolsa uxlaydi. Telegram polling so'rovlari serverdan tashqariga ketgani uchun bu botni uyg'oq ushlab turmaydi. Botni 24/7 ishlatish uchun Render Dashboard'da doimiy ishlaydigan pullik web service rejasini tanlang; amaldagi reja va hisob-kitobni Dashboard'dan tekshiring.
 
