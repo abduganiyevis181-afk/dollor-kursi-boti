@@ -40,7 +40,7 @@ class Settings:
             5, min(60, int(os.getenv("SYNC_INTERVAL_MINUTES", "20") or "20"))
         )
         self.api_host: str = os.getenv("API_HOST", "0.0.0.0").strip()
-        self.api_port: int = int(os.getenv("API_PORT", "8000") or "8000")
+        self.api_port: int = int(os.getenv("PORT") or os.getenv("API_PORT", "8000") or "8000")
         self.rate_limit_per_minute: int = int(
             os.getenv("RATE_LIMIT_PER_MINUTE", "120") or "120"
         )

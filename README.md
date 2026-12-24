@@ -49,6 +49,11 @@ Telegram Mini App tugmasi (`web_app`) faqat **HTTPS** manzilni qabul qiladi:
 - **Lokal test uchun:** `ngrok http 8000` yoki `cloudflared tunnel --url http://localhost:8000` ishga tushirib, olingan `https://.../miniapp/` manzilini `.env` dagi `MINI_APP_URL` ga yozing.
 - **Production uchun:** Nginx/Caddy reverse proxy + Let's Encrypt SSL sertifikati bilan `uvicorn` / `main.py` ni `systemd` orqali ishga tushiring.
 
+## Production hosting va 24/7 ishlash
+- Netlify `miniapp/` papkasini statik sayt sifatida beradi. Sayt ildiz manzili `https://dollorkursibot.netlify.app/`; botdagi `MINI_APP_URL` shu HTTPS manzilga o'rnatiladi.
+- Render'dagi `python main.py` FastAPI va Telegram botni bitta doimiy jarayonda ishga tushiradi. Server Render bergan `PORT` qiymatida tinglaydi.
+- Render Free web service 15 daqiqa kiruvchi HTTP/WebSocket so'rovisiz qolsa uxlaydi. Telegram polling so'rovlari serverdan tashqariga ketgani uchun bu botni uyg'oq ushlab turmaydi. Botni 24/7 ishlatish uchun Render Dashboard'da doimiy ishlaydigan pullik web service rejasini tanlang; amaldagi reja va hisob-kitobni Dashboard'dan tekshiring.
+
 ## Cloudflare Workers deploy
 
 Loyiha ildizida `wrangler.jsonc` mavjud. Cloudflare Workers & Pages build sozlamalarida root katalogni loyiha ildizida qoldiring, build commandni bo'sh qiling va deploy command sifatida `npx wrangler deploy` kiriting. Deploy qilingan Worker Mini App fayllarini domen ildizida (`/`) beradi.
