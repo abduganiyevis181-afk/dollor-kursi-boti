@@ -1,4 +1,5 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "version": 2,
   "builds": [
     {
@@ -6,6 +7,11 @@
       "use": "@vercel/python"
     }
   ],
+  "functions": {
+    "backend/app.py": {
+      "includeFiles": "{miniapp/**,admin/panel.html}"
+    }
+  },
   "routes": [
     {
       "src": "/(.*)",
