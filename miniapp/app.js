@@ -15,6 +15,14 @@ const state = {
 };
 
 const TOP_CODES = ["USD", "EUR", "RUB", "GBP"];
+const SHORT_CURRENCY_NAMES = {
+  UZS: "So'm",
+  USD: "AQSH",
+  EUR: "Yevropa",
+  RUB: "Rossiya",
+  GBP: "Britaniya",
+  AED: "BAA",
+};
 
 const COUNTRY_META = {
   UZS: { flag: "🇺🇿", name: "O'zbekiston", aliases: "uzbekistan ozbekiston som" },
@@ -105,7 +113,8 @@ function getCcyMeta(code, fallbackName = "") {
 
 function formatCcyOption(code, fallbackName = "") {
   const m = getCcyMeta(code, fallbackName);
-  return `${m.flag} ${m.name} - ${code}`;
+  const shortName = SHORT_CURRENCY_NAMES[code] || m.name.split(/[\s(]/)[0] || code;
+  return `${code} · ${shortName}`;
 }
 
 function authHeaders() {
