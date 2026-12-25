@@ -38,6 +38,7 @@ from config import get_settings
 from database.models import Alert, Currency, ExchangeRate, Favorite, RateHistory, User
 from database.session import SessionLocal
 from services.auth_service import is_admin_telegram_id
+from services.ai_agent import reply_to_user
 from services.currency_service import convert_currency, get_latest_sync_info, get_or_create_user
 
 router = Router()
@@ -129,6 +130,7 @@ async def cmd_help(message: Message) -> None:
         "/start — Asosiy menyu\n"
         "/rates — Bugungi rasmiy kurslar\n"
         "/convert — Valyuta konvertori\n"
+        "/ai — AI valyuta yordamchisi\n"
         "/favorites — Sevimli valyutalar\n"
         "/settings — Shaxsiy sozlamalar\n"
         "/help — Yordam\n\n"
@@ -860,3 +862,30 @@ async def handle_inline_query(inline_query: InlineQuery) -> None:
 @router.callback_query(F.data == "noop")
 async def cb_noop(callback: CallbackQuery) -> None:
     await callback.answer()
+
+
+@router.message(Command("ai"))
+@router.message(F.text == "🤖 AI yordamchi")
+async def open_ai_helper(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await message.answer(
+        "🤖 <b>AI valyuta yordamchisi</b>\n\n"
+        "Savolingizni oddiy tilda yozing. Masalan: <code>100 dollar qancha?</code>, "
+        "<code>50 EUR USD</code> yoki <code>USD kursi</code>.\n"
+        "Boshqa valyuta savollariga AI javobi uchun <code>OPENAI_API_KEY</code> sozlangan bo'lishi kerak.",
+        parse_mode="HTML",
+    )
+
+
+@router.message(F.text)
+async def conversational_currency_agent(message: Message) -> None:
+    user = _ensure_user(message.from_user)
+    if user and user.is_blocked:
+        return
+
+    db = SessionLocal()
+    try:
+        answer = await reply_to_user(db, message.text or "")
+    finally:
+        db.close()
+    await message.answer(answer, parse_mode="HTML")

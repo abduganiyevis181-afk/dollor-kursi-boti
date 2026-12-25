@@ -31,6 +31,7 @@ def main_menu_keyboard() -> ReplyKeyboardMarkup:
         rows.append([KeyboardButton(text="🚀 VALYUTA KALKULYATORI")])
 
     rows.extend([
+        [KeyboardButton(text="🤖 AI yordamchi")],
         [KeyboardButton(text="⚡ Interaktiv ilova (Xabar ichida)")],
         [
             KeyboardButton(text="💱 Valyuta konvertori"),

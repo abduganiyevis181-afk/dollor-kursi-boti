@@ -6,6 +6,7 @@ O‘zbekiston foydalanuvchilari uchun O‘zbekiston Respublikasi Markaziy bankin
 - **Avtomatik CBU sinxronizatsiyasi:** Har 20 daqiqada (`SYNC_INTERVAL_MINUTES`) Markaziy bank API tekshiriladi, faqat haqiqiy o‘zgarish bo‘lgandagina tarix (`rate_history`) va kurs yangilanadi. API uzilsa oxirgi saqlangan kurs ishlayveradi.
 - **Ko‘p valyutali konvertor:** Istalgan valyutadan istalgan valyutaga (`USD → UZS`, `EUR → USD`, `RUB → KZT` va h.k.) UZS oraliq formulasi bilan hisoblash.
 - **Telegram Bot (`aiogram 3.x`):** Konvertor (swap tugmasi bilan), bugungi kurslar, grafiklar, sevimli valyutalar, kurs bildirishnomalari (oshsa/pasaysa avtomatik xabar), `/start`, `/help`, `/rates`, `/convert`, `/favorites`, `/settings`, `/admin`.
+- **AI valyuta yordamchisi:** oddiy tilda yozilgan so'rovni tushunib, mavjud rasmiy kurs bazasi bilan aniq konvertatsiya qiladi. Umumiy savollarga OpenAI javoblari uchun `OPENAI_API_KEY` ixtiyoriy.
 - **Telegram Mini App:** Premium dark-navy fintech interfeys, 7 ta bo‘lim, Chart.js grafiklari, `initData` HMAC-SHA256 server tekshiruvi.
 - **Admin Panel (`/admin` va `/api/admin/*`):** Foydalanuvchilar statistikasi, bloklash, alohida `MANUAL OVERRIDE` (rasmiy kursga aralashmasdan), loglar, broadcast.
 
@@ -30,7 +31,10 @@ O‘zbekiston foydalanuvchilari uchun O‘zbekiston Respublikasi Markaziy bankin
    CBU_API_URL=https://cbu.uz/uz/arkhiv-kursov-valyut/json/
    SECONDARY_API_KEY=
    ADMIN_API_KEY=your-strong-admin-key
+   OPENAI_API_KEY=your-openai-api-key
+   AI_MODEL=gpt-4o-mini
    ```
+   `OPENAI_API_KEY` bo'sh qolsa ham `100 dollar qancha?`, valyuta kursi va boshqa konvertatsiya so'rovlari ishlaydi. AI orqali erkin savol-javobni yoqish uchun kalitni `.env` fayliga qo'shib botni qayta ishga tushiring.
 2. Ishga tushirish:
    ```bat
    start.bat
