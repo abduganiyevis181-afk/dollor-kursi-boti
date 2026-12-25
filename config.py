@@ -45,11 +45,11 @@ class Settings:
             os.getenv("RATE_LIMIT_PER_MINUTE", "120") or "120"
         )
         self.admin_api_key: str = os.getenv("ADMIN_API_KEY", "").strip()
-        self.openai_api_key: str = os.getenv("OPENAI_API_KEY", "").strip()
-        self.ai_model: str = os.getenv("AI_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
-        self.ai_api_base_url: str = os.getenv(
-            "AI_API_BASE_URL", "https://api.openai.com/v1"
-        ).strip() or "https://api.openai.com/v1"
+        self.gemini_api_key: str = os.getenv("GEMINI_API_KEY", "").strip()
+        self.gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash"
+        self.gemini_api_base_url: str = os.getenv(
+            "GEMINI_API_BASE_URL", "https://generativelanguage.googleapis.com/v1beta"
+        ).strip() or "https://generativelanguage.googleapis.com/v1beta"
 
     @property
     def mini_app_url(self) -> str:

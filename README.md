@@ -6,7 +6,7 @@ O‘zbekiston foydalanuvchilari uchun O‘zbekiston Respublikasi Markaziy bankin
 - **Avtomatik CBU sinxronizatsiyasi:** Har 20 daqiqada (`SYNC_INTERVAL_MINUTES`) Markaziy bank API tekshiriladi, faqat haqiqiy o‘zgarish bo‘lgandagina tarix (`rate_history`) va kurs yangilanadi. API uzilsa oxirgi saqlangan kurs ishlayveradi.
 - **Ko‘p valyutali konvertor:** Istalgan valyutadan istalgan valyutaga (`USD → UZS`, `EUR → USD`, `RUB → KZT` va h.k.) UZS oraliq formulasi bilan hisoblash.
 - **Telegram Bot (`aiogram 3.x`):** Konvertor (swap tugmasi bilan), bugungi kurslar, grafiklar, sevimli valyutalar, kurs bildirishnomalari (oshsa/pasaysa avtomatik xabar), `/start`, `/help`, `/rates`, `/convert`, `/favorites`, `/settings`, `/admin`.
-- **AI valyuta yordamchisi:** oddiy tilda yozilgan so'rovni tushunib, mavjud rasmiy kurs bazasi bilan aniq konvertatsiya qiladi. Umumiy savollarga OpenAI javoblari uchun `OPENAI_API_KEY` ixtiyoriy.
+- **Gemini AI valyuta agenti:** oddiy tildagi savollarni va suhbatdagi oldingi gaplarni tushunadi. Kurslarni bazadan oladi va hisob-kitobni botning o'zi bajaradi. Ishlashi uchun Google AI Studio'dan olingan `GEMINI_API_KEY` kerak.
 - **Telegram Mini App:** Premium dark-navy fintech interfeys, 7 ta bo‘lim, Chart.js grafiklari, `initData` HMAC-SHA256 server tekshiruvi.
 - **Admin Panel (`/admin` va `/api/admin/*`):** Foydalanuvchilar statistikasi, bloklash, alohida `MANUAL OVERRIDE` (rasmiy kursga aralashmasdan), loglar, broadcast.
 
@@ -31,10 +31,10 @@ O‘zbekiston foydalanuvchilari uchun O‘zbekiston Respublikasi Markaziy bankin
    CBU_API_URL=https://cbu.uz/uz/arkhiv-kursov-valyut/json/
    SECONDARY_API_KEY=
    ADMIN_API_KEY=your-strong-admin-key
-   OPENAI_API_KEY=your-openai-api-key
-   AI_MODEL=gpt-4o-mini
+   GEMINI_API_KEY=your-gemini-api-key
+   GEMINI_MODEL=gemini-3.8-flash
    ```
-   `OPENAI_API_KEY` bo'sh qolsa ham `100 dollar qancha?`, valyuta kursi va boshqa konvertatsiya so'rovlari ishlaydi. AI orqali erkin savol-javobni yoqish uchun kalitni `.env` fayliga qo'shib botni qayta ishga tushiring.
+   Gemini AI'ni yoqish uchun [Google AI Studio](https://aistudio.google.com/app/apikey) dan API kalit oling, `.env` ichidagi `GEMINI_API_KEY` qiymatiga yozing va botni qayta ishga tushiring. Kalit sozlanmaguncha faqat oddiy valyuta hisoblash qoidalari ishlaydi.
 2. Ishga tushirish:
    ```bat
    start.bat
@@ -57,6 +57,7 @@ Telegram Mini App tugmasi (`web_app`) faqat **HTTPS** manzilni qabul qiladi:
 - Vercel `miniapp/` papkasini statik sayt qilib beradi. Ishlayotgan manzil `https://valyuta1-ochre.vercel.app/`; botdagi `MINI_APP_URL` shu HTTPS manzilga o'rnatiladi.
 - `vercel.json` CBU API so'rovlarini `/api/cbu` serverless funksiyasiga yo'naltiradi.
 - Render'dagi `python main.py` FastAPI va Telegram botni bitta doimiy jarayonda ishga tushiradi. Server Render bergan `PORT` qiymatida tinglaydi.
+- Render'da Gemini ishlashi uchun Dashboard → Environment bo'limida `GEMINI_API_KEY` secret qiymatini qo'shing. `.env` GitHub'ga yuborilmaydi.
 - Render Free web service 15 daqiqa kiruvchi HTTP/WebSocket so'rovisiz qolsa uxlaydi. Telegram polling so'rovlari serverdan tashqariga ketgani uchun bu botni uyg'oq ushlab turmaydi. Botni 24/7 ishlatish uchun Render Dashboard'da doimiy ishlaydigan pullik web service rejasini tanlang; amaldagi reja va hisob-kitobni Dashboard'dan tekshiring.
 
 ## Cloudflare Workers deploy

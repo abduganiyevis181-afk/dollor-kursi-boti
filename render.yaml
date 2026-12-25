@@ -9,6 +9,10 @@ services:
         sync: false
       - key: ADMIN_IDS
         sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
       - key: MINI_APP_URL
         value: https://valyuta1-ochre.vercel.app/
       - key: CBU_API_URL

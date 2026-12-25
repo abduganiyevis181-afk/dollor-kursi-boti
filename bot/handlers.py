@@ -868,11 +868,17 @@ async def cb_noop(callback: CallbackQuery) -> None:
 @router.message(F.text == "🤖 AI yordamchi")
 async def open_ai_helper(message: Message, state: FSMContext) -> None:
     await state.clear()
+    settings = get_settings()
+    status = (
+        "✅ Gemini AI tayyor. Savolingizni oddiy tilda yuboring."
+        if settings.gemini_api_key
+        else "⚠️ Gemini kaliti sozlanmagan. Google AI Studio'dan kalit olib <code>.env</code> faylidagi <code>GEMINI_API_KEY</code> ga yozing."
+    )
     await message.answer(
-        "🤖 <b>AI valyuta yordamchisi</b>\n\n"
+        "🤖 <b>Gemini AI valyuta yordamchisi</b>\n\n"
         "Savolingizni oddiy tilda yozing. Masalan: <code>100 dollar qancha?</code>, "
-        "<code>50 EUR USD</code> yoki <code>USD kursi</code>.\n"
-        "Boshqa valyuta savollariga AI javobi uchun <code>OPENAI_API_KEY</code> sozlangan bo'lishi kerak.",
+        "<code>nechta valyuta bor?</code> yoki <code>100 000 so'mni dirhamga aylantir</code>.\n\n"
+        f"{status}",
         parse_mode="HTML",
     )
 
@@ -885,7 +891,11 @@ async def conversational_currency_agent(message: Message) -> None:
 
     db = SessionLocal()
     try:
-        answer = await reply_to_user(db, message.text or "")
+        answer = await reply_to_user(
+            db,
+            message.text or "",
+            user_id=message.from_user.id if message.from_user else None,
+        )
     finally:
         db.close()
     await message.answer(answer, parse_mode="HTML")
