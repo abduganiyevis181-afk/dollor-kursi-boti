@@ -1,6 +1,7 @@
 """aiogram 3.x handlers for UZCURRENCY Telegram Bot."""
 from __future__ import annotations
 
+import html
 import json
 import math
 import re
@@ -95,7 +96,11 @@ async def cmd_start(message: Message, state: FSMContext) -> None:
         return
 
     settings = get_settings()
-    name = message.from_user.first_name if message.from_user else "Foydalanuvchi"
+    name = (
+        html.escape(message.from_user.first_name)
+        if message.from_user
+        else "Foydalanuvchi"
+    )
     welcome = (
         f"Assalomu alaykum, <b>{name}</b>! 👋\n\n"
         f"🏦 <b>UZCURRENCY</b> — O'zbekiston Markaziy bankining rasmiy valyuta kurslari, "

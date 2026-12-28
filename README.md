@@ -60,6 +60,22 @@ Telegram Mini App tugmasi (`web_app`) faqat **HTTPS** manzilni qabul qiladi:
 - Render'da Gemini ishlashi uchun Dashboard → Environment bo'limida `GEMINI_API_KEY` secret qiymatini qo'shing. `.env` GitHub'ga yuborilmaydi.
 - Render Free web service 15 daqiqa kiruvchi HTTP/WebSocket so'rovisiz qolsa uxlaydi. Telegram polling so'rovlari serverdan tashqariga ketgani uchun bu botni uyg'oq ushlab turmaydi. Botni 24/7 ishlatish uchun Render Dashboard'da doimiy ishlaydigan pullik web service rejasini tanlang; amaldagi reja va hisob-kitobni Dashboard'dan tekshiring.
 
+## Railway'ga to'liq deploy qilish
+
+Loyiha bitta Railway servisida FastAPI backend, Telegram polling bot, scheduler va Mini App'ni ishga tushiradi. `railpack.json` Railway start buyrug'ini `python main.py` qilib belgilaydi. `uvicorn main:app` ishlatmang: `main.py` ASGI `app` obyektini eksport qilmaydi, va bu buyruq Telegram bot/scheduler'ni ham ishga tushirmaydi. Agar Railway Dashboard'da qo'lda Start Command kiritilgan bo'lsa, uni olib tashlang yoki `python main.py` ga almashtiring. HTTP health check yo'lini `/api/health` qilib belgilang. Server Railway bergan `PORT` qiymatida `0.0.0.0` manzilida tinglaydi.
+
+1. GitHub'dagi repozitoriyani Railway'da **New Project → Deploy from GitHub repo** orqali ulang va root katalogni repozitoriya ildizida qoldiring.
+2. Loyihaga PostgreSQL qo'shing. Bot servisining Variables bo'limida `DATABASE_URL=${{Postgres.DATABASE_URL}}` reference variable yarating. Railway PostgreSQL URL'i `psycopg` drayveriga moslanadi.
+3. Bot servisiga quyidagi o'zgaruvchilarni kiriting:
+   - `BOT_TOKEN` — BotFather bergan bot tokeni.
+   - `ADMIN_IDS` — administrator Telegram ID'lari, vergul bilan ajratiladi; admin funksiyalari uchun kerak, `/start` uchun shart emas.
+   - `GEMINI_API_KEY` — AI javoblari kerak bo'lsa.
+   - `MINI_APP_URL` — Railway domenini yaratgach `https://<domen>/miniapp/` ko'rinishida kiriting.
+4. Service Settings → Networking'dan public domain yarating. Deploy muvaffaqiyatli bo'lgach `/` Mini App'ga yo'naltiradi, API hujjatlari `/docs` da ochiladi.
+5. Shu `BOT_TOKEN` bilan ishlayotgan eski Render/local bot jarayonini to'xtating. Polling rejimida bir token uchun faqat bitta faol bot jarayoni ishlashi kerak. Railway servisida nusxalar sonini ham bittada qoldiring.
+
+`.env` Git'ga yuborilmaydi; undagi qiymatlarni Railway Variables bo'limiga alohida kiriting. Railway loglarida `BOT_TOKEN .env faylida ko'rsatilmagan` chiqsa, `BOT_TOKEN` Variables'da yo'q yoki noto'g'ri scope'da turibdi. `TelegramConflictError` chiqsa, shu token bilan boshqa joydagi polling jarayoni hali ishlayapti. Railway yangi PostgreSQL bazasini ulasa, CBU kurslari qayta yuklanadi; lokal `currency.db` dagi foydalanuvchi, sevimlilar va alertlar avtomatik ko'chmaydi.
+
 ## Cloudflare Workers deploy
 
 Loyiha ildizida `wrangler.jsonc` mavjud. Cloudflare Workers & Pages build sozlamalarida root katalogni loyiha ildizida qoldiring, build commandni bo'sh qiling va deploy command sifatida `npx wrangler deploy` kiriting. Deploy qilingan Worker Mini App fayllarini domen ildizida (`/`) beradi.

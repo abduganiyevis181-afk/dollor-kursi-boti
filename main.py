@@ -5,6 +5,7 @@ import asyncio
 import logging
 
 import uvicorn
+from aiogram import Bot, Dispatcher
 from aiogram.types import MenuButtonWebApp, WebAppInfo
 
 from backend.app import create_app
@@ -23,6 +24,19 @@ logging.basicConfig(
 # Prevent httpx/aiogram from leaking token URLs in INFO logs
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger("uzcurrency.main")
+
+
+async def run_bot_polling(bot: Bot, dp: Dispatcher) -> None:
+    """Keep a Telegram polling failure from taking down the HTTP API."""
+    try:
+        await dp.start_polling(bot, handle_signals=False)
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        logger.exception(
+            "Telegram polling stopped unexpectedly. Check BOT_TOKEN and make sure "
+            "no other service is polling with the same token; the HTTP API stays up."
+        )
 
 
 async def run_platform() -> None:
@@ -73,7 +87,7 @@ async def run_platform() -> None:
         logger.info("Starting Telegram Bot polling...")
         tasks.append(
             asyncio.create_task(
-                dp.start_polling(bot, handle_signals=False),
+                run_bot_polling(bot, dp),
                 name="telegram_bot",
             )
         )

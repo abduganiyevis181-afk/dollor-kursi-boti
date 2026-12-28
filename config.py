@@ -28,6 +28,16 @@ class Settings:
         self.bot_token: str = os.getenv("BOT_TOKEN", "").strip()
         self.admin_ids: List[int] = _parse_admin_ids(os.getenv("ADMIN_IDS", ""))
         self.database_url: str = os.getenv("DATABASE_URL", "sqlite:///./currency.db").strip()
+        # Railway exposes PostgreSQL URLs as ``postgresql://``. SQLAlchemy 2
+        # needs an installed driver explicitly, so route those URLs to psycopg 3.
+        if self.database_url.startswith("postgres://"):
+            self.database_url = "postgresql+psycopg://" + self.database_url[
+                len("postgres://"):
+            ]
+        elif self.database_url.startswith("postgresql://"):
+            self.database_url = "postgresql+psycopg://" + self.database_url[
+                len("postgresql://"):
+            ]
         self._mini_app_url: str = os.getenv("MINI_APP_URL", "").strip()
         self.cbu_api_url: str = os.getenv(
             "CBU_API_URL", "https://cbu.uz/uz/arkhiv-kursov-valyut/json/"
