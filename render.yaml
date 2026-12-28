@@ -14,7 +14,7 @@ services:
       - key: GEMINI_MODEL
         value: gemini-3.8-flash
       - key: MINI_APP_URL
-        value: https://valyuta1-ochre.vercel.app/
+        value: https://valyutaboti1.vercel.app/
       - key: CBU_API_URL
         value: https://cbu.uz/uz/arkhiv-kursov-valyut/json/
       - key: DATABASE_URL

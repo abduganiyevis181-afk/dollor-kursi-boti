@@ -27,7 +27,7 @@ O‘zbekiston foydalanuvchilari uchun O‘zbekiston Respublikasi Markaziy bankin
    BOT_TOKEN=123456:ABC...
    ADMIN_IDS=123456789
    DATABASE_URL=sqlite:///./currency.db
-   MINI_APP_URL=https://valyuta1-ochre.vercel.app/
+   MINI_APP_URL=https://valyutaboti1.vercel.app/
    CBU_API_URL=https://cbu.uz/uz/arkhiv-kursov-valyut/json/
    SECONDARY_API_KEY=
    ADMIN_API_KEY=your-strong-admin-key
@@ -54,7 +54,7 @@ Telegram Mini App tugmasi (`web_app`) faqat **HTTPS** manzilni qabul qiladi:
 - **Production uchun:** Nginx/Caddy reverse proxy + Let's Encrypt SSL sertifikati bilan `uvicorn` / `main.py` ni `systemd` orqali ishga tushiring.
 
 ## Production hosting va 24/7 ishlash
-- Vercel `miniapp/` papkasini statik sayt qilib beradi. Ishlayotgan manzil `https://valyuta1-ochre.vercel.app/`; botdagi `MINI_APP_URL` shu HTTPS manzilga o'rnatiladi.
+- Vercel `miniapp/` papkasini statik sayt qilib beradi. Ishlayotgan manzil `https://valyutaboti1.vercel.app/`; botdagi `MINI_APP_URL` shu HTTPS manzilga o'rnatiladi.
 - `vercel.json` CBU API so'rovlarini `/api/cbu` serverless funksiyasiga yo'naltiradi.
 - Render'dagi `python main.py` FastAPI va Telegram botni bitta doimiy jarayonda ishga tushiradi. Server Render bergan `PORT` qiymatida tinglaydi.
 - Render'da Gemini ishlashi uchun Dashboard → Environment bo'limida `GEMINI_API_KEY` secret qiymatini qo'shing. `.env` GitHub'ga yuborilmaydi.
